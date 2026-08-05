@@ -42,6 +42,7 @@ function parseArgs(argv) {
 async function render(apiKey, renderPath, options = {}) {
   const res = await fetch(`https://api.render.com${renderPath}`, {
     ...options,
+    body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
     headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json', ...options.headers },
   });
   const body = await res.json();
