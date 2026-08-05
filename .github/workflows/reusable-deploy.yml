@@ -1,0 +1,87 @@
+name: Reusable deploy to vijaymisal.tech
+
+on:
+  workflow_call:
+    inputs:
+      name:
+        description: Subdomain / project name -> <name>.vijaymisal.tech
+        required: true
+        type: string
+      type:
+        description: 'pages (static/buildable site) or render (persistent server)'
+        required: true
+        type: string
+      distDir:
+        description: 'pages only: directory to upload (default .)'
+        required: false
+        type: string
+        default: '.'
+      buildCommand:
+        description: 'pages: build command to run before deploy. render: install command (default "npm install")'
+        required: false
+        type: string
+        default: ''
+      startCommand:
+        description: 'render only: start command (default "npm start")'
+        required: false
+        type: string
+        default: 'npm start'
+      branch:
+        description: 'render only: branch to deploy'
+        required: false
+        type: string
+        default: 'main'
+    secrets:
+      CLOUDFLARE_API_TOKEN:
+        required: false
+      CF_DNS_TOKEN:
+        required: true
+      RENDER_API_KEY:
+        required: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout calling repo
+        uses: actions/checkout@v4
+
+      - name: Checkout deploy-pipeline scripts
+        uses: actions/checkout@v4
+        with:
+          repository: vjymisal0/deploy-pipeline
+          path: .deploy-pipeline
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install wrangler
+        if: inputs.type == 'pages'
+        run: npm install -g wrangler
+
+      - name: Deploy to Cloudflare Pages
+        if: inputs.type == 'pages'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_DNS_TOKEN: ${{ secrets.CF_DNS_TOKEN }}
+        run: |
+          ARGS="${{ inputs.name }} ${{ inputs.distDir }}"
+          if [ -n "${{ inputs.buildCommand }}" ]; then
+            ARGS="$ARGS --build \"${{ inputs.buildCommand }}\""
+          fi
+          eval node .deploy-pipeline/scripts/deploy-pages.mjs $ARGS --root "$GITHUB_WORKSPACE"
+
+      - name: Deploy to Render
+        if: inputs.type == 'render'
+        env:
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          CF_DNS_TOKEN: ${{ secrets.CF_DNS_TOKEN }}
+        run: |
+          BUILD="${{ inputs.buildCommand }}"
+          node .deploy-pipeline/scripts/deploy-render.mjs "${{ inputs.name }}" \
+            --repo "https://github.com/${{ github.repository }}" \
+            --branch "${{ inputs.branch }}" \
+            --start "${{ inputs.startCommand }}" \
+            ${BUILD:+--build "$BUILD"}
