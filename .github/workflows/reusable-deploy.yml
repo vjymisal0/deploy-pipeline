@@ -39,9 +39,13 @@ on:
       RENDER_API_KEY:
         required: false
 
+permissions:
+  contents: read
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - name: Checkout calling repo
         uses: actions/checkout@v7
@@ -61,27 +65,31 @@ jobs:
         if: inputs.type == 'pages'
         run: npm install -g wrangler@4
 
+      # Inputs reach the shell only as environment variables, never as text
+      # inside the script, so quotes and $ in them cannot change the command.
       - name: Deploy to Cloudflare Pages
         if: inputs.type == 'pages'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CF_DNS_TOKEN: ${{ secrets.CF_DNS_TOKEN }}
+          INPUT_NAME: ${{ inputs.name }}
+          INPUT_DIST_DIR: ${{ inputs.distDir }}
+          INPUT_BUILD: ${{ inputs.buildCommand }}
         run: |
-          ARGS="${{ inputs.name }} ${{ inputs.distDir }}"
-          if [ -n "${{ inputs.buildCommand }}" ]; then
-            ARGS="$ARGS --build \"${{ inputs.buildCommand }}\""
-          fi
-          eval node .deploy-pipeline/scripts/deploy-pages.mjs $ARGS --root "$GITHUB_WORKSPACE"
+          args=("$INPUT_NAME" "$INPUT_DIST_DIR" --root "$GITHUB_WORKSPACE")
+          if [ -n "$INPUT_BUILD" ]; then args+=(--build "$INPUT_BUILD"); fi
+          node .deploy-pipeline/scripts/deploy-pages.mjs "${args[@]}"
 
       - name: Deploy to Render
         if: inputs.type == 'render'
         env:
           RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
           CF_DNS_TOKEN: ${{ secrets.CF_DNS_TOKEN }}
+          INPUT_NAME: ${{ inputs.name }}
+          INPUT_BRANCH: ${{ inputs.branch }}
+          INPUT_BUILD: ${{ inputs.buildCommand }}
+          INPUT_START: ${{ inputs.startCommand }}
         run: |
-          BUILD="${{ inputs.buildCommand }}"
-          node .deploy-pipeline/scripts/deploy-render.mjs "${{ inputs.name }}" \
-            --repo "https://github.com/${{ github.repository }}" \
-            --branch "${{ inputs.branch }}" \
-            --start "${{ inputs.startCommand }}" \
-            ${BUILD:+--build "$BUILD"}
+          args=("$INPUT_NAME" --repo "https://github.com/$GITHUB_REPOSITORY" --branch "$INPUT_BRANCH" --start "$INPUT_START")
+          if [ -n "$INPUT_BUILD" ]; then args+=(--build "$INPUT_BUILD"); fi
+          node .deploy-pipeline/scripts/deploy-render.mjs "${args[@]}"

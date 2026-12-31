@@ -14,7 +14,8 @@
 import { execSync, execFileSync } from 'node:child_process';
 import path from 'node:path';
 
-const WRANGLER = process.platform === 'win32' ? 'wrangler.cmd' : 'wrangler';
+const WINDOWS = process.platform === 'win32';
+const WRANGLER = WINDOWS ? 'wrangler.cmd' : 'wrangler';
 const ACCOUNT_ID = 'c1a26117261a9908b3888ffe43cdcb1e'; // misalvijay153@gmail.com
 const ZONE_ID = '0d34399c8416bd5d13863de63d528c79'; // vijaymisal.tech
 const ROOT_DOMAIN = 'vijaymisal.tech';
@@ -29,8 +30,10 @@ function parseArgs(argv) {
   const args = { distDir: '.', build: null, root: process.cwd() };
   const positional = [];
   for (let i = 0; i < argv.length; i++) {
-    if (argv[i] === '--build') args.build = argv[++i];
-    else if (argv[i] === '--root') args.root = argv[++i];
+    const value = () => argv[++i] ?? usageError(`${argv[i - 1]} needs a value`);
+    if (argv[i] === '--build') args.build = value();
+    else if (argv[i] === '--root') args.root = value();
+    else if (argv[i].startsWith('--')) usageError(`unknown option ${argv[i]}`);
     else positional.push(argv[i]);
   }
   if (!positional[0]) usageError('missing <name> (becomes <name>.vijaymisal.tech)');
@@ -70,7 +73,7 @@ async function main() {
   if (!project) {
     console.log(`Creating Pages project "${name}"...`);
     execFileSync(WRANGLER, ['pages', 'project', 'create', name, '--production-branch', 'main'], {
-      stdio: 'inherit', shell: true,
+      stdio: 'inherit', shell: WINDOWS,
     });
     const refreshed = await cf(token, `/accounts/${ACCOUNT_ID}/pages/projects/${name}`);
     project = refreshed.result;
@@ -90,7 +93,7 @@ async function main() {
   execFileSync(
     WRANGLER,
     ['pages', 'deploy', distDir, '--project-name', name, '--branch', 'main', '--commit-dirty=true'],
-    { cwd: root, stdio: 'inherit', shell: true }
+    { cwd: root, stdio: 'inherit', shell: WINDOWS }
   );
 
   // 4. Attach the custom domain (idempotent).

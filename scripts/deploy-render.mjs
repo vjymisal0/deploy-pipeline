@@ -27,14 +27,19 @@ function parseArgs(argv) {
   const args = { branch: 'main', build: 'npm install', start: 'npm start' };
   const positional = [];
   for (let i = 0; i < argv.length; i++) {
-    if (argv[i] === '--repo') args.repo = argv[++i];
-    else if (argv[i] === '--branch') args.branch = argv[++i];
-    else if (argv[i] === '--build') args.build = argv[++i];
-    else if (argv[i] === '--start') args.start = argv[++i];
+    const value = () => argv[++i] ?? usageError(`${argv[i - 1]} needs a value`);
+    if (argv[i] === '--repo') args.repo = value();
+    else if (argv[i] === '--branch') args.branch = value();
+    else if (argv[i] === '--build') args.build = value();
+    else if (argv[i] === '--start') args.start = value();
+    else if (argv[i].startsWith('--')) usageError(`unknown option ${argv[i]}`);
     else positional.push(argv[i]);
   }
   if (!positional[0]) usageError('missing <name> (becomes <name>.vijaymisal.tech)');
   args.name = positional[0];
+  if (!/^[a-z0-9][a-z0-9-]{0,61}[a-z0-9]$/i.test(args.name)) {
+    usageError(`"${args.name}" is not a valid subdomain label`);
+  }
   if (!args.repo) usageError('missing --repo <githubUrl>');
   return args;
 }

@@ -35,6 +35,9 @@ the two deploy scripts it runs (CI-adapted copies of the ones in
 
 2. Add `.github/workflows/deploy.yml` to the repo:
 
+   Both templates run the repo's own checks first and deploy only if they
+   pass. `ci.yml` needs `workflow_call:` next to `pull_request:` under `on:`.
+
    **Static / buildable site (Cloudflare Pages):**
    ```yaml
    name: Deploy
@@ -42,7 +45,10 @@ the two deploy scripts it runs (CI-adapted copies of the ones in
      push:
        branches: [main]
    jobs:
+     check:
+       uses: ./.github/workflows/ci.yml
      deploy:
+       needs: check
        uses: vjymisal0/deploy-pipeline/.github/workflows/reusable-deploy.yml@main
        with:
          name: quickdraw          # -> quickdraw.vijaymisal.tech
@@ -59,7 +65,10 @@ the two deploy scripts it runs (CI-adapted copies of the ones in
      push:
        branches: [main]
    jobs:
+     check:
+       uses: ./.github/workflows/ci.yml
      deploy:
+       needs: check
        uses: vjymisal0/deploy-pipeline/.github/workflows/reusable-deploy.yml@main
        with:
          name: stamped            # -> stamped.vijaymisal.tech
@@ -75,6 +84,7 @@ it's safe to include even if a repo only has `CF_DNS_TOKEN` set.
 
 ## What happens on push
 
+0. The calling repo's `check` job runs. If it fails, nothing below happens.
 1. GitHub Actions checks out the pushed repo, plus this repo's `scripts/`.
 2. For `type: pages`: installs wrangler, runs `deploy-pages.mjs` — creates
    the Pages project if missing, builds, deploys, attaches the custom
@@ -159,6 +169,26 @@ knowing about — the workflow's actual job for an already-created Render
 service is really just "keep the custom domain/DNS steps idempotent," not
 "cause the deploy."
 
+It also means Render's own deploy does not wait for the `check` job. To make
+it wait, set the service's Auto-Deploy to "After CI Checks Pass" (or off) in
+the Render dashboard.
+
+## Working on this repo
+
+Needs Node 24 or newer. There are no dependencies to install.
+
+```bash
+npm run check   # syntax of both scripts
+npm test        # argument handling, API calls and the workflow's shell steps
+```
+
+The tests replace `fetch` and `wrangler` with recorders, so they need no
+tokens and never deploy. CI runs the same commands and lints the workflows on
+every pull request.
+
+This repo has no deployment of its own. Callers use `@main`, so a merge here
+takes effect on their next push.
+
 ## Adding a new repo to the pipeline
 
 There's no auto-detection on repo creation — you add the `deploy.yml` file
@@ -172,12 +202,9 @@ whether something should go live on the internet.
 |---|---|---|
 | `quickdraw` | quickdraw.vijaymisal.tech | pages |
 | `GetNotes` | getnotes.vijaymisal.tech | pages |
+| `stamped` | stamped.vijaymisal.tech | render |
 
 Deployed once by hand before this pipeline existed, not yet wired to
 auto-deploy on push — add `deploy.yml` to these when convenient:
 `credit-card-compare-india` (credit-cards.vijaymisal.tech),
 `pune-metro-3d` (pune-metro-3d.vijaymisal.tech).
-
-Blocked: `stamped` — Render deploy fails on `file:../blur-score`-style
-local dependencies that don't exist outside this machine; needs those
-packages published to npm (or vendored) before it can go on this pipeline.
