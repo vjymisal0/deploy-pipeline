@@ -19,6 +19,7 @@ const WRANGLER = WINDOWS ? 'wrangler.cmd' : 'wrangler';
 const ACCOUNT_ID = 'c1a26117261a9908b3888ffe43cdcb1e'; // misalvijay153@gmail.com
 const ZONE_ID = '0d34399c8416bd5d13863de63d528c79'; // vijaymisal.tech
 const ROOT_DOMAIN = 'vijaymisal.tech';
+const PROJECT_NOT_FOUND = 8000007;
 
 function usageError(msg) {
   console.error(`Error: ${msg}\n`);
@@ -68,14 +69,20 @@ async function main() {
   console.log(`== ${name} -> ${subdomain} ==`);
 
   // 1. Ensure the Pages project exists.
-  const projects = await cf(token, `/accounts/${ACCOUNT_ID}/pages/projects`);
-  let project = projects.result.find((p) => p.name === name);
-  if (!project) {
+  // Ask for it by name: the project list is paged, so later projects would look missing.
+  const projectPath = `/accounts/${ACCOUNT_ID}/pages/projects/${name}`;
+  const found = await cf(token, projectPath, { allow4xx: true });
+  const missing = found.errors?.some((e) => e.code === PROJECT_NOT_FOUND);
+  if (!found.success && !missing) {
+    throw new Error(`Cloudflare API ${projectPath} failed: ${JSON.stringify(found.errors)}`);
+  }
+  let project = found.result;
+  if (missing) {
     console.log(`Creating Pages project "${name}"...`);
     execFileSync(WRANGLER, ['pages', 'project', 'create', name, '--production-branch', 'main'], {
       stdio: 'inherit', shell: WINDOWS,
     });
-    const refreshed = await cf(token, `/accounts/${ACCOUNT_ID}/pages/projects/${name}`);
+    const refreshed = await cf(token, projectPath);
     project = refreshed.result;
   } else {
     console.log(`Pages project "${name}" already exists.`);
