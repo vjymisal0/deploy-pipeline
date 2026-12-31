@@ -1,0 +1,11 @@
+{
+  "name": "deploy-pipeline",
+  "private": true,
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "check": "node --check scripts/deploy-pages.mjs && node --check scripts/deploy-render.mjs",
+    "test": "node --test \"test/*.test.mjs\""
+  }
+}
