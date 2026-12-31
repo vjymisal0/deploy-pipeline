@@ -34,7 +34,6 @@ export function runScript(t, script, args, { routes = {}, env = {} } = {}) {
         ...base,
         [pathKey]: dir + path.delimiter + base[pathKey],
         MOCK_ROUTES: JSON.stringify(routes),
-        MOCK_LOG: log,
         ...env,
       },
     }

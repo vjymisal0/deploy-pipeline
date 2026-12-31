@@ -1,6 +1,7 @@
 // Preloaded with `node --import` so the deploy scripts run unchanged, but no
 // request leaves the machine. Replies come from MOCK_ROUTES, a JSON object of
-// "METHOD /path" -> body; every request is appended to MOCK_LOG.
+// "METHOD /path" -> body; every request is appended to calls.log in
+// the temporary folder the script runs in.
 import { appendFileSync } from 'node:fs';
 
 const routes = JSON.parse(process.env.MOCK_ROUTES);
@@ -9,7 +10,7 @@ globalThis.fetch = async (url, options = {}) => {
   const { host, pathname, search } = new URL(url);
   const method = options.method ?? 'GET';
   appendFileSync(
-    process.env.MOCK_LOG,
+    'calls.log',
     `${JSON.stringify({
       type: 'fetch',
       method,

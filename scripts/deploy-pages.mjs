@@ -30,11 +30,10 @@ function parseArgs(argv) {
   const args = { distDir: '.', build: null, root: process.cwd() };
   const positional = [];
   for (let i = 0; i < argv.length; i++) {
-    if (argv[i] === '--build' || argv[i] === '--root') {
-      const key = argv[i].slice(2);
-      if (argv[i + 1] === undefined) usageError(`${argv[i]} needs a value`);
-      args[key] = argv[++i];
-    } else if (argv[i].startsWith('--')) usageError(`unknown option ${argv[i]}`);
+    const value = () => argv[++i] ?? usageError(`${argv[i - 1]} needs a value`);
+    if (argv[i] === '--build') args.build = value();
+    else if (argv[i] === '--root') args.root = value();
+    else if (argv[i].startsWith('--')) usageError(`unknown option ${argv[i]}`);
     else positional.push(argv[i]);
   }
   if (!positional[0]) usageError('missing <name> (becomes <name>.vijaymisal.tech)');

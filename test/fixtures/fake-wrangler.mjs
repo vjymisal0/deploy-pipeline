@@ -2,6 +2,6 @@
 import { appendFileSync } from 'node:fs';
 
 appendFileSync(
-  process.env.MOCK_LOG,
+  'calls.log',
   `${JSON.stringify({ type: 'wrangler', args: process.argv.slice(2), cwd: process.cwd() })}\n`
 );
