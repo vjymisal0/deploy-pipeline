@@ -8,9 +8,10 @@ const ACCOUNT = '/client/v4/accounts/c1a26117261a9908b3888ffe43cdcb1e/pages/proj
 const DNS = '/client/v4/zones/0d34399c8416bd5d13863de63d528c79/dns_records';
 const env = { CLOUDFLARE_API_TOKEN: 'pages-test', CF_DNS_TOKEN: 'dns-test' };
 const ok = (result) => ({ success: true, result });
+const notFound = { success: false, errors: [{ code: 8000007, message: 'Project not found.' }] };
 const project = { name: 'demo', subdomain: 'demo-abc.pages.dev' };
 const live = {
-  [`GET ${ACCOUNT}`]: ok([project]),
+  [`GET ${ACCOUNT}/demo`]: ok(project),
   [`GET ${ACCOUNT}/demo/domains`]: ok([{ name: 'demo.vijaymisal.tech' }]),
   [`GET ${DNS}`]: ok([{ id: 'existing' }]),
 };
@@ -61,8 +62,7 @@ test('a new site gets a project, a domain and a proxied CNAME', (t) => {
   const r = run(t, ['demo', 'dist'], {
     env,
     routes: {
-      [`GET ${ACCOUNT}`]: ok([]),
-      [`GET ${ACCOUNT}/demo`]: ok(project),
+      [`GET ${ACCOUNT}/demo`]: { sequence: [notFound, ok(project)] },
       [`GET ${ACCOUNT}/demo/domains`]: ok([]),
       [`POST ${ACCOUNT}/demo/domains`]: ok({}),
       [`GET ${DNS}`]: ok([]),
@@ -92,7 +92,7 @@ test('the build runs in --root before the upload, and a failed build stops it', 
 test('a Cloudflare error fails the deploy', (t) => {
   const r = run(t, ['demo'], {
     env,
-    routes: { [`GET ${ACCOUNT}`]: { success: false, errors: [{ message: 'bad token' }] } },
+    routes: { [`GET ${ACCOUNT}/demo`]: { success: false, errors: [{ message: 'bad token' }] } },
   });
   assert.equal(r.status, 1);
   assert.match(r.stderr, /bad token/);

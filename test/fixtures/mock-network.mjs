@@ -22,5 +22,6 @@ globalThis.fetch = async (url, options = {}) => {
   );
   const reply = routes[`${method} ${pathname}`];
   if (reply === undefined) throw new Error(`Unexpected request: ${method} ${url}`);
-  return Response.json(reply);
+  // { sequence: [...] } answers repeated requests in order.
+  return Response.json(reply.sequence ? reply.sequence.shift() : reply);
 };
